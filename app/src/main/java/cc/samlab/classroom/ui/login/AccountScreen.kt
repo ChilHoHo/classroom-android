@@ -45,6 +45,10 @@ fun AccountScreen(state: LoginState, onBack: () -> Unit, onChangeAvatar: () -> U
                         "teacher" -> stringResource(R.string.teacher)
                         else -> stringResource(R.string.administrator)
                     }))
+                    if (user.access != cc.samlab.classroom.data.Access.legacy) {
+                        Text(stringResource(R.string.granted_roles, user.access.roleNames.joinToString("、")
+                            .ifEmpty { stringResource(R.string.not_assigned) }))
+                    }
                     user.name?.let { Text(stringResource(R.string.student_name, it)) }
                     user.studentNumber?.let { Text(stringResource(R.string.student_number, it)) }
                     if (user.role == "student") {
@@ -54,7 +58,7 @@ fun AccountScreen(state: LoginState, onBack: () -> Unit, onChangeAvatar: () -> U
                 }
             }
         }
-        EntryRow(
+        if (state.user?.access?.showAvatar == true) EntryRow(
             title = stringResource(R.string.change_avatar),
             icon = R.drawable.ic_person,
             subtitle = stringResource(R.string.avatar_entry_note),

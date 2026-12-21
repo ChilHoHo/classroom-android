@@ -1,6 +1,7 @@
 package cc.samlab.classroom.ui
 
 import android.Manifest
+import cc.samlab.classroom.R
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -52,7 +53,7 @@ import cc.samlab.classroom.ui.courses.CourseCard
 import cc.samlab.classroom.ui.courses.CoursesScreen
 import cc.samlab.classroom.ui.courses.CourseDetailsScreen
 
-private enum class Destination { Home, Settings, Privacy, Login, Courses, CourseDetails, AvatarEditor, Attendance }
+private enum class Destination { Home, Settings, Privacy, Login, Courses, CourseDetails, AvatarEditor, Attendance, Extensions, Teaching }
 
 @Composable
 fun ClassroomApp() {
@@ -68,12 +69,26 @@ fun ClassroomApp() {
     }
     val auth = remember(api) { LoginState(context.applicationContext, api, scope) }
     LaunchedEffect(auth.user?.id) {
-        if (auth.user?.role == "student") lastStudentId = auth.user?.id
+        if (auth.user != null) lastStudentId = auth.user?.id
     }
     val notificationPrefs = remember { context.getSharedPreferences("notifications", Context.MODE_PRIVATE) }
     var askNotifications by remember { mutableStateOf(false) }
     val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val courses = remember(api, auth.user?.id) { CourseState(api) }
+    val grants = auth.user?.access
+    val courses = remember(api, auth.user?.id, grants?.showCourses, auth.user?.managedIds) { CourseState(api) }
+    LaunchedEffect(grants, destination) {
+        if (grants != null && when (destination) {
+                Destination.Courses, Destination.CourseDetails -> !grants.showCourses
+                Destination.Attendance -> !grants.showAttendance
+                Destination.AvatarEditor -> !grants.showAvatar
+                Destination.Teaching -> !grants.showTeaching
+                Destination.Extensions -> !grants.showExtensions
+                else -> false
+            }) {
+            android.widget.Toast.makeText(context, R.string.permission_denied, android.widget.Toast.LENGTH_SHORT).show()
+            destination = Destination.Home
+        }
+    }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -82,15 +97,15 @@ fun ClassroomApp() {
         }
     }
     LaunchedEffect(courses, destination) {
-        if (auth.user?.role == "student") courses.refresh()
+        if (auth.user?.access?.showCourses == true) courses.refresh()
     }
     val goHome = { if (!auth.busy) destination = Destination.Home }
 
     LaunchedEffect(auth, destination) {
         if (destination == Destination.Home || auth.user == null) auth.restore()
     }
-    LaunchedEffect(auth.user?.id, address) {
-        if (auth.user?.role == "student" && FirebaseApp.getApps(context).isNotEmpty()) {
+    LaunchedEffect(auth.user?.id, address, grants?.can("student:push")) {
+        if (grants?.can("student:push") == true && FirebaseApp.getApps(context).isNotEmpty()) {
             AttendanceNotifications.prepare(context)
             AttendanceNotifications.register(context)
             if (Build.VERSION.SDK_INT >= 33 &&
@@ -104,8 +119,8 @@ fun ClassroomApp() {
             if (event == Lifecycle.Event.ON_RESUME && auth.user != null) {
                 scope.launch {
                     auth.restore()
-                    if (auth.user?.role == "student") courses.refresh()
-                    AttendanceNotifications.register(context)
+                    if (auth.user?.access?.showCourses == true) courses.refresh()
+                    if (auth.user?.access?.can("student:push") == true) AttendanceNotifications.register(context)
                 }
             }
         }
@@ -125,7 +140,7 @@ fun ClassroomApp() {
     BackHandler(destination != Destination.Home) { goBack() }
 
     if (auth.studentOnlyDialog) StudentOnlyDialog(auth::dismissStudentOnlyDialog)
-    if (askNotifications) AlertDialog(
+    if (askNotifications && grants?.can("student:push") == true) AlertDialog(
         onDismissRequest = { askNotifications = false; notificationPrefs.edit().putBoolean("permission_asked", true).apply() },
         title = { Text("接收考勤通知") },
         text = { Text("开启通知后，教师发起考勤时可以及时提醒你。") },
@@ -152,15 +167,23 @@ fun ClassroomApp() {
                     username = auth.user?.username,
                     avatar = auth.user?.avatar,
                     server = address,
+                    onTeaching = if (grants?.showTeaching == true) {
+                        { destination = Destination.Teaching }
+                    } else null,
+                    onExtensions = if (grants?.showExtensions == true) {
+                        { destination = Destination.Extensions }
+                    } else null,
+                    showCourses = grants?.showCourses != false,
+                    showAttendance = grants?.showAttendance != false,
                     onAttendance = {
-                        destination = if (auth.user?.role == "student") Destination.Attendance else Destination.Login
+                        destination = if (auth.user != null) Destination.Attendance else Destination.Login
                     },
                     onCourses = {
-                        destination = if (auth.user?.role == "student") Destination.Courses
+                        destination = if (auth.user != null) Destination.Courses
                             else Destination.Login
                     },
                     ongoingCourses = {
-                        if (auth.user?.role == "student") {
+                        if (grants?.showCourses == true) {
                             courses.schedule.sessions.filter { it.isOngoing(now) }.forEach { session ->
                                 courses.schedule.courses.find { it.id == session.courseId }?.let {
                                     CourseCard(it, session, ongoing = true)
@@ -169,15 +192,29 @@ fun ClassroomApp() {
                         }
                     },
                 )
-                Destination.Attendance -> if (api != null && (auth.user?.role == "student" || (!auth.initialRestoreComplete && lastStudentId != null))) {
-                    androidx.compose.runtime.key(address, auth.user?.id ?: lastStudentId) {
-                        AttendanceScreen(api, goHome,
+                Destination.Attendance -> if (api != null && (auth.user != null || (!auth.initialRestoreComplete && lastStudentId != null))) {
+                    androidx.compose.runtime.key(address, auth.user?.id ?: lastStudentId, grants?.codes) {
+                        AttendanceScreen(api, goHome, access = grants ?: cc.samlab.classroom.data.Access(emptySet()),
                             onAvatar = { destination = Destination.AvatarEditor },
                             onPrivacy = { destination = Destination.Privacy },
                             onLogin = { auth.logout { destination = Destination.Login } })
                     }
                 } else if (auth.initialRestoreComplete) {
                     LaunchedEffect(Unit) { destination = Destination.Login }
+                }
+                Destination.Teaching -> if (api != null && grants?.showTeaching == true) {
+                    androidx.compose.runtime.key(address, auth.user?.id, grants.codes, auth.user?.managedIds) {
+                        TeachingScreen(api, grants, address, goHome)
+                    }
+                } else if (auth.initialRestoreComplete) {
+                    LaunchedEffect(Unit) { destination = Destination.Home }
+                }
+                Destination.Extensions -> if (api != null && grants?.showExtensions == true) {
+                    androidx.compose.runtime.key(address, auth.user?.id, grants.codes) {
+                        ExtensionsScreen(api, grants, goHome)
+                    }
+                } else if (auth.initialRestoreComplete) {
+                    LaunchedEffect(Unit) { destination = Destination.Home }
                 }
                 Destination.Courses -> CoursesScreen(
                     state = courses,
@@ -203,9 +240,10 @@ fun ClassroomApp() {
                     },
                     onPrivacy = { destination = Destination.Privacy },
                 )
-                Destination.Privacy -> PrivacyScreen(api = if (auth.user?.role == "student") api else null,
+                Destination.Privacy -> PrivacyScreen(canRegister = grants?.can("profile:face") == true,
+                    api = if (auth.user != null) api else null,
                     onBack = { destination = Destination.Settings }, onLogin = { destination = Destination.Login })
-                Destination.AvatarEditor -> if (auth.user != null) {
+                Destination.AvatarEditor -> if (auth.user != null && grants?.showAvatar == true) {
                     androidx.compose.runtime.key(address, auth.user!!.id) {
                         AvatarEditorScreen(address, auth.user?.avatar, auth.user!!.username, goBack,
                             api = requireNotNull(api), onRefreshUser = { auth.restore() })

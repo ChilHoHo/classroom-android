@@ -19,7 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun PrivacyScreen(api: ClassroomApi?, onBack: () -> Unit, onLogin: () -> Unit) {
+fun PrivacyScreen(api: ClassroomApi?, canRegister: Boolean, onBack: () -> Unit, onLogin: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -41,7 +41,7 @@ fun PrivacyScreen(api: ClassroomApi?, onBack: () -> Unit, onLogin: () -> Unit) {
                 TextButton(onClick = onLogin) { Text(stringResource(R.string.attendance_login)) }
             } else if (consent != null) {
                 Text(stringResource(if (consent == true) R.string.privacy_face_granted else R.string.privacy_face_not_granted))
-                Button(enabled = !busy, onClick = {
+                if (consent == true || canRegister) Button(enabled = !busy, onClick = {
                     val next = consent != true
                     busy = true
                     scope.launch {

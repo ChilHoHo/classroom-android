@@ -40,6 +40,10 @@ fun HomeScreen(
     username: String? = null,
     avatar: String? = null,
     server: String = "",
+    onTeaching: (() -> Unit)? = null,
+    onExtensions: (() -> Unit)? = null,
+    showCourses: Boolean = true,
+    showAttendance: Boolean = true,
     onCourses: () -> Unit = {},
     onAttendance: () -> Unit = {},
     ongoingCourses: @Composable () -> Unit = {},
@@ -78,15 +82,25 @@ fun HomeScreen(
             },
         )
         ongoingCourses()
-        EntryRow(
+        if (showAttendance) EntryRow(
             title = stringResource(R.string.attendance),
             icon = R.drawable.ic_person,
             onClick = onAttendance,
         )
-        EntryRow(
+        if (showCourses) EntryRow(
             title = stringResource(R.string.courses),
             icon = R.drawable.ic_courses,
             onClick = onCourses,
+        )
+        if (onTeaching != null) EntryRow(
+            title = stringResource(R.string.teaching_title),
+            icon = R.drawable.ic_attendance_task,
+            onClick = onTeaching,
+        )
+        if (onExtensions != null) EntryRow(
+            title = stringResource(R.string.extensions_title),
+            icon = R.drawable.ic_attendance_task,
+            onClick = onExtensions,
         )
         EntryRow(
             title = stringResource(R.string.settings),

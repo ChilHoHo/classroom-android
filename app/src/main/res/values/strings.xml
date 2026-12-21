@@ -42,7 +42,7 @@
     <string name="retry">重试</string>
     <string name="refresh">刷新</string>
     <string name="login_unavailable">无法登录</string>
-    <string name="student_only_login">当前客户端仅支持学生登录，请使用学生账号。</string>
+    <string name="student_only_login">该账号尚未获得安卓登录权限，请联系管理员。</string>
     <string name="confirm">确定</string>
     <string name="course_details">课程详情</string>
     <string name="course_schedule">课程安排</string>
@@ -126,4 +126,23 @@
     <string name="attendance_manual">人工登记</string>
     <string name="attendance_record_unknown">状态待确认</string>
     <string name="attendance_camera_failed">无法打开相机或保存照片，请检查相机是否可用及设备存储空间。</string>
+    <string name="granted_roles">授权角色：%1$s</string>
+    <string name="permission_denied">无此权限，请联系管理员</string>
+    <string name="extensions_title">扩展功能</string>
+    <string name="catalogue_title">课程目录</string>
+    <string name="empty_catalogue">暂无课程</string>
+    <string name="action_complete">%1$s / %2$s 已执行</string>
+    <string name="teaching_title">教学工作台</string>
+    <string name="teaching_launch">发起考勤</string>
+    <string name="teaching_end">结束考勤</string>
+    <string name="teaching_end_note">结束后未签到的学生将记为缺勤，不能重新开启。</string>
+    <string name="teaching_duration">签到时长（1 至 180 分钟）</string>
+    <string name="teaching_late">开始后多少分钟记为迟到</string>
+    <string name="teaching_success">考勤已开始</string>
+    <string name="teaching_done">考勤已结束</string>
+    <string name="teaching_none">暂无可管理的教学班，请联系管理员分配教学班。</string>
+    <string name="teaching_tasks">考勤任务</string>
+    <string name="teaching_empty">暂无进行中的考勤</string>
+    <string name="teaching_web">打开网页版工作台</string>
+    <string name="teaching_more">排课、名单管理和报告等功能在网页端操作，需单独登录。</string>
 </resources>

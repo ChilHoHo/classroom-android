@@ -19,6 +19,8 @@ data class ClassroomUser(
     val name: String?,
     val studentNumber: String?,
     val className: String?,
+    val access: Access = Access.legacy,
+    val managedIds: List<Long> = emptyList(),
 )
 
 class ApiException(val status: Int, message: String, val code: String? = null) : IOException(message)
@@ -36,6 +38,29 @@ class ClassroomApi(private val context: Context, private val server: String) {
     }
 
     suspend fun courseSchedule(): CourseSchedule = CourseSchedule.parse(request("/schedule"))
+
+    suspend fun teachingTasks() = request("/attendance-tasks").getJSONArray("items")
+
+    suspend fun openAttendance(classId: Long, minutes: Int, lateMinutes: Int) {
+        require(classId > 0 && minutes in 1..180 && lateMinutes in 0..minutes)
+        val now = java.time.Instant.now()
+        request("/attendance-tasks", JSONObject().apply {
+            put("teaching_class_id", classId)
+            put("start_at", now.toString())
+            put("late_at", now.plusSeconds(lateMinutes * 60L).toString())
+            put("end_at", now.plusSeconds(minutes * 60L).toString())
+        }, expectedStatus = 201)
+    }
+
+    suspend fun closeAttendance(taskId: Long) {
+        request("/attendance-tasks/$taskId/end", JSONObject())
+    }
+
+    suspend fun catalogue() = request("/courses").getJSONArray("items")
+
+    suspend fun work() = request("/access/work").getJSONArray("items")
+
+    suspend fun runAction(id: Long) = request("/access/run/$id", JSONObject())
 
     suspend fun captcha(): String = request("/captcha").getString("image")
 
@@ -92,7 +117,18 @@ class ClassroomApi(private val context: Context, private val server: String) {
     private suspend fun user(result: JSONObject): ClassroomUser {
         val data = result.getJSONObject("user")
         val profile = request("/profile").optJSONObject("profile")
+        val grants = data.optJSONObject("access")
+        val access = if (!data.has("access")) Access.legacy else {
+            val codes = grants?.optJSONArray("codes")
+            val roles = grants?.optJSONArray("roles")
+            Access(
+                codes = List(codes?.length() ?: 0) { codes!!.optString(it) }.toSet(),
+                roleNames = List(roles?.length() ?: 0) { roles!!.getJSONObject(it).getString("name") },
+            )
+        }
         return ClassroomUser(
+            access = access,
+            managedIds = grants?.optJSONArray("classIds")?.let { ids -> List(ids.length()) { ids.getLong(it) } }.orEmpty(),
             id = data.getLong("id"),
             role = data.getString("role"),
             name = profile?.optString("name")?.takeIf { it.isNotBlank() },

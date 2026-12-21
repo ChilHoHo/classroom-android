@@ -45,7 +45,7 @@ object AttendanceNotifications {
         scope.launch {
             try {
                 val api = ClassroomApi(app, address)
-                if (api.currentUser()?.role == "student") api.registerPushToken(token)
+                if (api.currentUser()?.access?.can("student:push") == true) api.registerPushToken(token)
             } catch (error: Exception) {
                 // Retry when the app is next opened or Firebase rotates the token.
                 Log.w("ClassroomPush", "Unable to register notification device: ${error.javaClass.simpleName}")

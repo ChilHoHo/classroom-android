@@ -46,7 +46,7 @@ class LoginState(
         try {
             val restored = api.currentUser()
             if (started == revision) {
-                if (restored != null && restored.role != "student") {
+                if (restored != null && restored.access == cc.samlab.classroom.data.Access.legacy && restored.role != "student") {
                     studentOnlyDialog = true
                     user = null
                     api.logout()
@@ -93,7 +93,7 @@ class LoginState(
             error = null
             try {
                 val signedIn = client.login(username, password, code)
-                if (signedIn.role != "student") {
+                if (signedIn.access == cc.samlab.classroom.data.Access.legacy && signedIn.role != "student") {
                     studentOnlyDialog = true
                     client.logout()
                     loadCaptcha()

@@ -1,5 +1,7 @@
 # Classroom-Android
 
+本版沿用原有界面。教学工作台按授权显示发起考勤、查看未结束任务和结束考勤。其他教学功能从工作台进入网页版后登录使用。操作需获得对应角色权限及教学班授权。
+
 使用 Jetpack Compose 和 Material 3 Expressive 的 Android 客户端首版，配合 classroom-web 后端开发。
 
 ## 当前页面
@@ -105,13 +107,13 @@ Android 使用 HttpURLConnection 和协程访问接口，没有 WebView。验证
 
 Android 登录仍沿用既有 7 天会话期限、30 天绝对期限和同端新登录替换旧登录机制；长期登录方案已按最新要求撤回。相关后端登录与迁移 7 项测试通过。客户端修复了恢复的旧 Cookie 与服务端新 Cookie 并存时导致重新登录异常的问题。
 
-## 学生专用登录与验证码输入（2026-11-04）
+## 登录授权与验证码输入
 
-Android 仅允许学生登录。教师和管理员提交正确凭据及验证码时，后端返回 `403 ANDROID_STUDENT_ONLY`，不创建 Android 会话；客户端弹出 Material 3 对话框“无法登录”，提示使用学生账号。Web 登录不受影响。客户端恢复已有非学生会话时也会拒绝进入并退出该会话。
+连接配套后端时，Android 登录由「登录安卓客户端」权限控制，默认随「在校学生」角色授予。兼任助教的学生可以同时使用个人考勤和教学工作台。给教师开通移动端只需授予登录权限，教学操作按其角色及班级范围展示。没有登录权限时，后端返回兼容错误码 `403 ANDROID_STUDENT_ONLY`。以下设备记录属于原版历史验证。
 
 验证码字段保持明文，通过 Compose 输入连接设置 `TYPE_TEXT_FLAG_NO_SUGGESTIONS`、`TYPE_TEXT_VARIATION_VISIBLE_PASSWORD` 和 `IME_FLAG_NO_PERSONALIZED_LEARNING`，关闭自动纠正，要求输入法不提供联想、不进行个性化学习。该设置只作用于验证码字段。
 
-本次仅操作 OPPO PDYM20。实测教师登录被拒绝并显示对话框，系统编辑器信息为 `inputType=0x80091`、`imeOptions=0x83000006`，包含禁止建议和禁止个性化学习标志。该机仅安装百度输入法，未实测 Gboard 界面或其内部存储。Android 构建、单元测试、Lint 及后端 Android 登录 7 项测试通过。
+旧版设备记录仅涉及 OPPO PDYM20。实测教师登录被拒绝并显示对话框，系统编辑器信息为 `inputType=0x80091`、`imeOptions=0x83000006`，包含禁止建议和禁止个性化学习标志。该机仅安装百度输入法，未实测 Gboard 界面或其内部存储。Android 构建、单元测试、Lint 及后端 Android 登录 7 项测试通过。
 
 本轮最终验证：OPPO 学生账号重新登录成功；后端完整测试 66 项中 65 项通过、1 项跳过、无失败。教师测试账号已清理。
 

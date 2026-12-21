@@ -45,7 +45,8 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit, onPrivacy: () -> Unit, onLogin: () -> Unit) {
+fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit, onPrivacy: () -> Unit, onLogin: () -> Unit,
+    access: cc.samlab.classroom.data.Access = cc.samlab.classroom.data.Access.legacy) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -72,14 +73,21 @@ fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit
         refreshing = true
         known = false
         try {
-            val nextFace = api.faceStatus()
-            val nextTasks = rows(api.attendanceTasks())
-            val nextHistory = rows(api.attendanceHistory())
+            val nextFace = if (access.canCheckIn) api.faceStatus() else null
+            val nextTasks = if (access.can("student:available")) rows(api.attendanceTasks()) else emptyList()
+            val nextHistory = if (access.can("student:records")) rows(api.attendanceHistory()) else emptyList()
             face = nextFace
             tasks = nextTasks
             history = nextHistory
             known = true
-        } catch (e: Exception) { error(e) }
+        } catch (e: Exception) {
+            if (e is ApiException && e.status in setOf(401,403)) {
+                tasks = emptyList()
+                history = emptyList()
+                face = null
+            }
+            error(e)
+        }
         finally { refreshing = false }
     }
     fun clearPhoto() {
@@ -161,7 +169,7 @@ fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit
                         shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text(stringResource(R.string.attendance_avatar_required), style = MaterialTheme.typography.bodyLarge)
-                            TextButton(onClick = onAvatar, enabled = !busy) { Text(stringResource(R.string.change_avatar), color = MaterialTheme.colorScheme.onErrorContainer) }
+                            if (access.showAvatar) TextButton(onClick = onAvatar, enabled = !busy) { Text(stringResource(R.string.change_avatar), color = MaterialTheme.colorScheme.onErrorContainer) }
                         }
                     }
                 }
@@ -173,8 +181,8 @@ fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit
                 }
             }
             result?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-            Text(stringResource(R.string.attendance_available), style = MaterialTheme.typography.titleLarge)
-            if (known && tasks.isEmpty()) AttendanceEmptyState(stringResource(R.string.attendance_empty), R.drawable.ic_attendance_task)
+            if (access.can("student:available")) Text(stringResource(R.string.attendance_available), style = MaterialTheme.typography.titleLarge)
+            if (access.can("student:available") && known && tasks.isEmpty()) AttendanceEmptyState(stringResource(R.string.attendance_empty), R.drawable.ic_attendance_task)
             for (task in tasks) {
                 val id = task.optLong("id")
                 val record = history.find { it.optLong("task_id") == id }
@@ -183,7 +191,7 @@ fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit
                         Text(task.optString("name"), style = MaterialTheme.typography.titleMedium)
                         Text(resources.getString(R.string.attendance_deadline, displayTime(task.optString("end_at"))))
                         if (record != null) Text(stringResource(statusLabel(record.optString("status"))))
-                        Button(enabled = known && !busy && !refreshing && record == null &&
+                        if (access.canCheckIn) Button(enabled = known && !busy && !refreshing && record == null &&
                             face?.optBoolean("consent") == true && face?.optBoolean("approvedAvatar") == true,
                             onClick = {
                                 clearPhoto()
@@ -203,7 +211,7 @@ fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit
                 Text(stringResource(R.string.attendance_photo))
                 Image(bitmap.asImageBitmap(), stringResource(R.string.attendance_photo),
                     Modifier.fillMaxWidth().heightIn(max = 360.dp))
-                Button(enabled = !busy && !refreshing && known && bytes != null &&
+                Button(enabled = access.canCheckIn && !busy && !refreshing && known && bytes != null &&
                     face?.optBoolean("consent") == true && face?.optBoolean("approvedAvatar") == true &&
                     tasks.any { it.optLong("id") == taskId } && history.none { it.optLong("task_id") == taskId },
                     onClick = {
@@ -226,8 +234,8 @@ fun AttendanceScreen(api: ClassroomApi, onBack: () -> Unit, onAvatar: () -> Unit
                     }) { Text(stringResource(if (busy) R.string.attendance_uploading else R.string.attendance_submit)) }
                 TextButton(onClick = { clearPhoto() }, enabled = !busy) { Text(stringResource(R.string.action_cancel)) }
             }
-            Text(stringResource(R.string.attendance_history), style = MaterialTheme.typography.titleLarge)
-            if (known && history.isEmpty()) AttendanceEmptyState(stringResource(R.string.attendance_no_history), R.drawable.ic_attendance_history)
+            if (access.can("student:records")) Text(stringResource(R.string.attendance_history), style = MaterialTheme.typography.titleLarge)
+            if (access.can("student:records") && known && history.isEmpty()) AttendanceEmptyState(stringResource(R.string.attendance_no_history), R.drawable.ic_attendance_history)
             history.forEach { record ->
                 ListItem(headlineContent = { Text(record.optString("name")) },
                     supportingContent = { Text(displayTime(record.optString("checked_at"))) },

@@ -10,6 +10,7 @@ data class Course(
     val teacher: String,
     val term: String,
     val englishName: String = "",
+    val managed: Boolean = false,
 )
 
 data class CourseSession(
@@ -37,7 +38,7 @@ data class CourseSchedule(
                     if (item.getString("status") != "active") continue
                     add(Course(item.getLong("id"), item.getString("course_name"),
                         item.getString("name"), item.getString("teacher_name"),
-                        item.getString("term"), item.optString("english_name", "")))
+                        item.getString("term"), item.optString("english_name", ""), item.optBoolean("managed", false)))
                 }
             }
             val ids = courses.map { it.id }.toSet()
